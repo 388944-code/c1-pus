@@ -129,48 +129,128 @@ label{display:block;margin-bottom:6px;font-weight:500;font-size:14px}
 .review-reading-text p{margin-bottom:10px;text-indent:2em}
 </style>
 <style>
-/* ======== MOBILE ADAPTATION PATCH ======== */
+/* ======== MOBILE COMPACT PATCH — 一屏看完一个单词 ======== */
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-body{overflow-x:hidden}
-/* iPhone 安全区 */
-@supports (padding:env(safe-area-inset-bottom)){
-  body{padding-bottom:env(safe-area-inset-bottom)}
-}
-/* 触摸按钮最小 44x44px */
+body{overflow-x:hidden;line-height:1.45!important}
+@supports (padding:env(safe-area-inset-bottom)){body{padding-bottom:calc(50px + env(safe-area-inset-bottom))}}
+
+/* ============ 手机 (< 768px) ============ */
 @media (max-width:768px){
-  button,.btn,.nav-btn,.tab-btn,.wcb button,.review-actions button{min-height:44px;min-width:44px;font-size:16px!important}
-  .wm{font-size:36px!important}
-  .wc{padding:16px!important}
-  .wc .grid{grid-template-columns:1fr!important;gap:12px!important}
-  .wk{font-size:16px!important;line-height:1.6}
-  .progress-bar{height:14px}
-  .nav-bar{padding:10px 12px}
-  .card{padding:14px;border-radius:14px}
-  .pg{padding:12px}
-  h1{font-size:22px!important}h2{font-size:18px!important}h3{font-size:16px!important}
-  /* 隐藏移动端不必要的元素 */
+  /* 全局压缩 */
+  .container{padding:8px!important}
+  .pg{padding:8px!important}
+  .card,.mc,.rc,.tc{padding:10px!important;margin-bottom:8px!important;border-radius:10px!important}
+
+  /* Header 更薄 */
+  .header{padding:8px 12px!important}
+  .topic-banner{padding:12px!important;margin-bottom:10px!important;border-radius:10px}
+  .topic-emoji{font-size:24px!important;margin-bottom:2px}
+  .topic-title{font-size:16px!important}
+  .topic-desc{font-size:12px!important;margin-bottom:2px}
+  .topic-day{font-size:11px!important;padding:2px 8px}
+
+  /* 进度统计 */
+  .pov{gap:6px!important;margin-bottom:10px!important}
+  .pbar-c{padding:10px!important;margin-bottom:10px!important}
+  .sv{font-size:20px!important}
+  .sc{padding:8px!important;border-radius:8px}
+  .pbar-h{font-size:12px!important}
+
+  /* ========== 单词卡片 — 核心目标：一屏看完 ========== */
+  .wc{padding:10px!important;margin-bottom:8px!important;border-radius:10px}
+  .wm{font-size:26px!important;margin-bottom:4px!important}
+  .wp{font-size:14px!important;margin-bottom:4px}
+  .wtag{padding:2px 8px!important;font-size:11px!important;margin-bottom:6px}
+  .wk{font-size:14px!important;line-height:1.5;margin-bottom:6px}
+  .wm .wp{font-size:13px}
+
+  /* Vocab grid 改单列，卡片紧凑 */
+  .wc .grid{grid-template-columns:1fr!important;gap:8px!important}
+  .vocab-grid{grid-template-columns:1fr!important;gap:6px!important}
+  .vocab-grid .vocab-card{padding:8px 10px}
+
+  /* 各 section 更紧凑 */
+  .rc{padding:10px!important;margin-bottom:6px!important}
+  .rt{font-size:12px!important;margin-bottom:4px}
+  .ei{padding:6px 8px!important;font-size:13px!important;line-height:1.5;margin-bottom:4px;border-left:2px solid var(--primary)}
+
+  /* 标题缩小 */
+  h1{font-size:18px!important}h2{font-size:15px!important}h3{font-size:13px!important}
+  .mh{padding:10px 12px!important;font-size:14px!important}
+  .mh2{font-size:16px!important;margin-bottom:10px}
+  .mct{padding:10px!important}
+
+  /* 按钮 — 可点但不占空间 */
+  .btn{padding:8px 14px!important;font-size:13px!important;border-radius:8px}
+  button,.btn,.nav-btn,.tab-btn,.wcb button,.review-actions button{min-height:44px;min-width:44px}
+  .hbtn{padding:5px 8px!important;font-size:12px!important}
+
+  /* Phrase/Expression 紧凑 */
+  .expr-card{padding:10px!important;margin-bottom:6px!important;border-radius:8px}
+  .expr-phrase{font-size:15px!important;margin-bottom:4px}
+
+  /* Grammar 练习 */
+  .qq{font-size:14px!important;margin-bottom:8px}
+  .qo{gap:6px!important;margin-bottom:10px}
+  .qop{padding:10px 12px!important;font-size:13px!important;border-radius:8px}
+
+  /* 历史 */
+  .hist-grid{gap:6px!important}
+  .hist-card{padding:10px!important;border-radius:8px}
+  .hist-emoji{font-size:20px!important;margin-bottom:2px}
+  .hist-title{font-size:13px!important}
+  .hist-day-btn{padding:6px 4px!important;font-size:11px!important;border-radius:6px}
+
+  /* 语音栏 */
+  .speech-bar{padding:8px 10px!important;gap:6px!important;margin-top:6px}
+  .speech-btn{padding:6px 12px!important;font-size:12px!important;border-radius:6px}
+
+  /* 底部导航 */
+  .sni{padding:6px 4px!important;font-size:10px!important;gap:0}
+
+  /* 进度条 */
+  .progress-bar{height:10px}
+
+  /* 隐藏桌面专属 */
   .desktop-only{display:none!important}
-  /* 卡片允许横滑 */
-  .cards-scroll{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+
+  /* 弹窗紧凑 */
+  .modal{padding:8px}
+  .mc2{padding:14px!important;border-radius:12px!important;max-height:94vh}
+
+  /* Family box 紧凑 */
+  .family-box{padding:6px 8px!important}
+  .family-tag{font-size:11px!important;padding:2px 6px!important}
+
+  /* 折叠次要元素 */
+  .collapsible-sections .section-body{padding:0}
+
+  /* 滚动区 */
+  .cards-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .cards-scroll::-webkit-scrollbar{display:none}
-  /* Vocab 卡片移动端紧凑 */
-  .vocab-grid{grid-template-columns:1fr!important}
-  /* 测试选项更大 */
-  .quiz-option{min-height:48px;padding:12px 16px;font-size:15px;margin-bottom:8px}
 }
-/* 超小屏 */
+
+/* ============ 超小屏 (< 390px) — iPhone SE ============ */
 @media (max-width:390px){
-  .wm{font-size:30px!important}
-  .wk{font-size:15px}
+  .wm{font-size:22px!important}
+  .wp{font-size:13px!important}
+  .wk{font-size:13px!important}
+  .ei{font-size:12px!important}
+  .topic-emoji{font-size:20px!important}
 }
-/* 横屏 */
+
+/* ============ 横屏 ============ */
 @media (max-height:500px) and (orientation:landscape){
-  .pg{padding:8px}
-  .card{padding:10px}
-  .wm{font-size:28px!important}
+  .header{padding:4px 12px!important}
+  .topic-emoji{display:none}
+  .wm{font-size:22px!important;margin-bottom:2px}
+  .wp{font-size:12px!important;margin-bottom:2px}
+  .wk{font-size:13px!important;line-height:1.4}
 }
-/* 卡片捏合缩放阻止 */
+
+/* 全局触摸优化 */
 .no-pinch{touch-action:pan-x pan-y}
+*{-webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>

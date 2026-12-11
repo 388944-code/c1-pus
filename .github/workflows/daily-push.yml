@@ -11,10 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - name: Generate content
         run: node scripts/generate-today.js
 
@@ -38,14 +34,15 @@ jobs:
           const req = https.request(options, res => {
             let body = '';
             res.on('data', c => body += c);
-            res.on('end', () => { console.log('Bark response:', res.statusCode, body); if(res.statusCode !== 200) process.exit(1); });
+            res.on('end', () => { console.log('Bark:', res.statusCode, body); if(res.statusCode !== 200) process.exit(1); });
           });
-          req.on('error', e => { console.error('Bark error:', e); process.exit(1); });
+          req.on('error', e => { console.error('Error:', e); process.exit(1); });
           req.write(data);
           req.end();
           " "$TITLE" "$BODY"
 
       - name: Update progress
+        if: always()
         run: |
           node -e "
           const fs = require('fs');
@@ -55,12 +52,10 @@ jobs:
           p.currentDay = days + 1;
           fs.writeFileSync('progress.json', JSON.stringify(p,null,2));
           console.log('Day', p.currentDay);
-          "
-          git config user.email "a@a.com" && git config user.name "bot"
-          git add progress.json
-          git diff --cached --quiet || (git commit -m "auto" && git push || true)
+          " || echo "progress update skipped"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: c1-day-$(date +%j)
           path: output.json

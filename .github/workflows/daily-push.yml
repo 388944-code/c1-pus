@@ -2,7 +2,6 @@ name: Daily C1 Learning Push
 
 on:
   schedule:
-    # 00:00 UTC = 08:00 Beijing time
     - cron: '0 0 * * *'
   workflow_dispatch:
 
@@ -10,57 +9,58 @@ jobs:
   push:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Generate today's content
-        id: generate
-        run: |
-          node scripts/generate-today.js
-          echo "TITLE<<EOF" >> $GITHUB_OUTPUT
-          cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');const j=JSON.parse(d);console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-          echo "BODY<<EOF" >> $GITHUB_OUTPUT
-          cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');console.log(JSON.parse(d).plainText)" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Generate content
+        run: node scripts/generate-today.js
 
-      - name: Send to Bark (iPhone push)
-        if: ${{ secrets.BARK_KEY != '' }}
+      - name: Send Bark push
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
         run: |
-          TITLE="${{ steps.generate.outputs.TITLE }}"
-          BODY="${{ steps.generate.outputs.BODY }}"
-          echo "Sending Bark push..."
+          TITLE=$(node -e "const j=require('./output.json');console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)")
+          BODY=$(node -e "console.log(require('./output.json').plainText)")
           echo "Title: $TITLE"
-          echo "Body length: $(echo -n "$BODY" | wc -c) bytes"
-          curl -s -w "\nHTTP %{http_code}\n" -X POST "https://api.day.app/${{ secrets.BARK_KEY }}" \
-            -H "Content-Type: application/json" \
-            -d "$(node -e "const t=process.argv[1];const b=process.argv[2];console.log(JSON.stringify({title:t,body:b,group:'C1 Navigator'}))" "$TITLE" "$BODY")"
+          echo "Body length: $(echo -n "$BODY" | wc -c)"
+          node -e "
+          const https = require('https');
+          const data = JSON.stringify({title: process.argv[1], body: process.argv[2], group: 'C1 Navigator'});
+          const options = {
+            hostname: 'api.day.app',
+            path: '/' + process.env.BARK_KEY,
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Content-Length': data.length}
+          };
+          const req = https.request(options, res => {
+            let body = '';
+            res.on('data', c => body += c);
+            res.on('end', () => { console.log('Bark response:', res.statusCode, body); if(res.statusCode !== 200) process.exit(1); });
+          });
+          req.on('error', e => { console.error('Bark error:', e); process.exit(1); });
+          req.write(data);
+          req.end();
+          " "$TITLE" "$BODY"
 
-      - name: Update progress.json
+      - name: Update progress
         run: |
           node -e "
           const fs = require('fs');
-          const p = JSON.parse(fs.readFileSync('progress.json', 'utf8'));
-          const today = new Date().toISOString().slice(0, 10);
+          const p = JSON.parse(fs.readFileSync('progress.json','utf8'));
           const start = new Date(p.startDate);
-          const diffDays = Math.floor((new Date(today) - start) / 86400000);
-          p.currentDay = diffDays + 1;
-          fs.writeFileSync('progress.json', JSON.stringify(p, null, 2));
-          console.log('Updated progress.json to Day', p.currentDay);
+          const days = Math.floor((new Date() - start)/86400000);
+          p.currentDay = days + 1;
+          fs.writeFileSync('progress.json', JSON.stringify(p,null,2));
+          console.log('Day', p.currentDay);
           "
-          git config user.email "github-actions@github.com"
-          git config user.name "GitHub Actions"
+          git config user.email "a@a.com" && git config user.name "bot"
           git add progress.json
-          git diff --cached --quiet || (git commit -m "📅 Auto-update progress" && git push || true)
+          git diff --cached --quiet || (git commit -m "auto" && git push || true)
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: "c1-day-$(date +%j)"
+          name: c1-day-$(date +%j)
           path: output.json
-          retention-days: 30

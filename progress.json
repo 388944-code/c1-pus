@@ -1,0 +1,7 @@
+{
+  "startDate": "2026-11-15",
+  "currentDay": 3,
+  "totalUnits": 38,
+  "daysPerUnit": 2,
+  "note": "Update currentDay when you skip days. Auto-calculated = floor((today - startDate) / 86400000) + 1"
+}

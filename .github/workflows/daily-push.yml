@@ -1,0 +1,83 @@
+name: Daily C1 Learning Push
+
+on:
+  schedule:
+    # 00:00 UTC = 08:00 Beijing time
+    - cron: '0 0 * * *'
+  workflow_dispatch:  # Also allow manual trigger
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Generate today's content
+        id: generate
+        run: |
+          node scripts/generate-today.js
+          # Read the JSON output for use in next step
+          cat output.json
+          echo "message<<EOF" >> $GITHUB_OUTPUT
+          cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');console.log(JSON.parse(d).plainText)" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          echo "title=$(cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');const j=JSON.parse(d);console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)")" >> $GITHUB_OUTPUT
+
+      - name: Send to Bark (iPhone push)
+        if: env.BARK_URL != ''
+        env:
+          BARK_URL: ${{ secrets.BARK_URL }}
+        run: |
+          TITLE="${{ steps.generate.outputs.title }}"
+          BODY="${{ steps.generate.outputs.message }}"
+          # URL-encode title and body
+          ENCODED_TITLE=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$TITLE'))")
+          ENCODED_BODY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$BODY'))")
+          curl -s -X GET "${{ secrets.BARK_URL }}/${ENCODED_TITLE}/${ENCODED_BODY}" \
+            -H "Content-Type: text/html; charset=utf-8" \
+            -o /dev/null -w "Bark status: %{http_code}\n"
+          echo "✅ Push sent to Bark"
+
+      - name: Send to ServerChan (WeChat push) — optional
+        if: env.SERVER_CHAN_SENDKEY != ''
+        env:
+          SERVER_CHAN_SENDKEY: ${{ secrets.SERVER_CHAN_SENDKEY }}
+        run: |
+          TITLE="${{ steps.generate.outputs.title }}"
+          BODY="${{ steps.generate.outputs.message }}"
+          curl -s -X POST "https://sctapi.ftqq.com/${{ secrets.SERVER_CHAN_SENDKEY }}.send" \
+            -H "Content-Type: application/json" \
+            -d "{\"title\":\"${TITLE}\",\"desp\":\"${BODY}\"}" \
+            -o /dev/null -w "ServerChan status: %{http_code}\n"
+          echo "✅ Push sent to ServerChan (WeChat)"
+
+      - name: Update progress.json (track days)
+        run: |
+          node -e "
+          const fs = require('fs');
+          const p = JSON.parse(fs.readFileSync('progress.json', 'utf8'));
+          const today = new Date().toISOString().slice(0, 10);
+          const start = new Date(p.startDate);
+          const diffDays = Math.floor((new Date(today) - start) / 86400000);
+          p.currentDay = diffDays + 1;
+          fs.writeFileSync('progress.json', JSON.stringify(p, null, 2));
+          console.log('Updated progress.json to Day', p.currentDay);
+          "
+          git config user.email "github-actions@github.com"
+          git config user.name "GitHub Actions"
+          git add progress.json
+          git diff --cached --quiet || git commit -m "📅 Auto-update progress: Day $(node -e "const d=require('./output.json');console.log(d.currentDay)")"
+          git push || echo "ℹ️ Push failed (expected for schedule-triggered runs on forks)"
+
+      - name: Upload daily content as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: "c1-day-$(date +%j)"
+          path: output.json
+          retention-days: 30

@@ -30,19 +30,17 @@ jobs:
           echo "title=$(cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');const j=JSON.parse(d);console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)")" >> $GITHUB_OUTPUT
 
       - name: Send to Bark (iPhone push)
-        if: env.BARK_URL != ''
+        if: env.BARK_KEY != ''
         env:
-          BARK_URL: ${{ secrets.BARK_URL }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
         run: |
           TITLE="${{ steps.generate.outputs.title }}"
           BODY="${{ steps.generate.outputs.message }}"
-          # URL-encode title and body
-          ENCODED_TITLE=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$TITLE'))")
-          ENCODED_BODY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$BODY'))")
-          curl -s -X GET "${{ secrets.BARK_URL }}/${ENCODED_TITLE}/${ENCODED_BODY}" \
-            -H "Content-Type: text/html; charset=utf-8" \
-            -o /dev/null -w "Bark status: %{http_code}\n"
-          echo "✅ Push sent to Bark"
+          curl -s -X POST "https://api.day.app/${{ secrets.BARK_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"title\":\"${TITLE}\",\"body\":\"${BODY}\",\"group\":\"C1 Navigator\"}" \
+            -w "\nBark: %{http_code}\n"
+          echo "✅ Push sent to Bark (iPhone)"
 
       - name: Send to ServerChan (WeChat push) — optional
         if: env.SERVER_CHAN_SENDKEY != ''

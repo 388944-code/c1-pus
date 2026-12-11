@@ -14,45 +14,10 @@ jobs:
       - name: Generate content
         run: node scripts/generate-today.js
 
-      - name: Send Bark push
+      - name: Send Bark push and update progress
         env:
           BARK_KEY: ${{ secrets.BARK_KEY }}
-        run: node -e "
-const https = require('https');
-const fs = require('fs');
-const j = JSON.parse(fs.readFileSync('output.json','utf8'));
-const title = 'C1 Day ' + j.currentDay + ' · ' + j.unitEmoji + ' ' + j.unitTitle;
-const body = j.plainText;
-console.log('Title:', title);
-console.log('Body length:', body.length);
-const data = JSON.stringify({title, body, group: 'C1 Navigator'});
-const options = {
-  hostname: 'api.day.app',
-  path: '/' + process.env.BARK_KEY,
-  method: 'POST',
-  headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data)}
-};
-const req = https.request(options, res => {
-  let resp = '';
-  res.on('data', c => resp += c);
-  res.on('end', () => { console.log('Bark:', res.statusCode, resp); if(res.statusCode !== 200) process.exit(1); });
-});
-req.on('error', e => { console.error('Error:', e); process.exit(1); });
-req.write(data);
-req.end();
-"
-
-      - name: Update progress
-        if: always()
-        run: node -e "
-const fs = require('fs');
-const p = JSON.parse(fs.readFileSync('progress.json','utf8'));
-const start = new Date(p.startDate);
-const days = Math.floor((new Date() - start)/86400000);
-p.currentDay = days + 1;
-fs.writeFileSync('progress.json', JSON.stringify(p,null,2));
-console.log('Day', p.currentDay);
-" || echo "skipped"
+        run: node scripts/push-and-update.js
 
       - uses: actions/upload-artifact@v4
         if: always()

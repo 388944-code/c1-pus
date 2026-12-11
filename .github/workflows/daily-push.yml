@@ -4,7 +4,7 @@ on:
   schedule:
     # 00:00 UTC = 08:00 Beijing time
     - cron: '0 0 * * *'
-  workflow_dispatch:  # Also allow manual trigger
+  workflow_dispatch:
 
 jobs:
   push:
@@ -22,40 +22,26 @@ jobs:
         id: generate
         run: |
           node scripts/generate-today.js
-          # Read the JSON output for use in next step
-          cat output.json
-          echo "message<<EOF" >> $GITHUB_OUTPUT
+          echo "TITLE<<EOF" >> $GITHUB_OUTPUT
+          cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');const j=JSON.parse(d);console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          echo "BODY<<EOF" >> $GITHUB_OUTPUT
           cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');console.log(JSON.parse(d).plainText)" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
-          echo "title=$(cat output.json | node -e "const d=require('fs').readFileSync('/dev/stdin','utf8');const j=JSON.parse(d);console.log('C1 Day '+j.currentDay+' · '+j.unitEmoji+' '+j.unitTitle)")" >> $GITHUB_OUTPUT
 
       - name: Send to Bark (iPhone push)
-        if: env.BARK_KEY != ''
-        env:
-          BARK_KEY: ${{ secrets.BARK_KEY }}
+        if: ${{ secrets.BARK_KEY != '' }}
         run: |
-          TITLE="${{ steps.generate.outputs.title }}"
-          BODY="${{ steps.generate.outputs.message }}"
-          curl -s -X POST "https://api.day.app/${{ secrets.BARK_KEY }}" \
+          TITLE="${{ steps.generate.outputs.TITLE }}"
+          BODY="${{ steps.generate.outputs.BODY }}"
+          echo "Sending Bark push..."
+          echo "Title: $TITLE"
+          echo "Body length: $(echo -n "$BODY" | wc -c) bytes"
+          curl -s -w "\nHTTP %{http_code}\n" -X POST "https://api.day.app/${{ secrets.BARK_KEY }}" \
             -H "Content-Type: application/json" \
-            -d "{\"title\":\"${TITLE}\",\"body\":\"${BODY}\",\"group\":\"C1 Navigator\"}" \
-            -w "\nBark: %{http_code}\n"
-          echo "✅ Push sent to Bark (iPhone)"
+            -d "$(node -e "const t=process.argv[1];const b=process.argv[2];console.log(JSON.stringify({title:t,body:b,group:'C1 Navigator'}))" "$TITLE" "$BODY")"
 
-      - name: Send to ServerChan (WeChat push) — optional
-        if: env.SERVER_CHAN_SENDKEY != ''
-        env:
-          SERVER_CHAN_SENDKEY: ${{ secrets.SERVER_CHAN_SENDKEY }}
-        run: |
-          TITLE="${{ steps.generate.outputs.title }}"
-          BODY="${{ steps.generate.outputs.message }}"
-          curl -s -X POST "https://sctapi.ftqq.com/${{ secrets.SERVER_CHAN_SENDKEY }}.send" \
-            -H "Content-Type: application/json" \
-            -d "{\"title\":\"${TITLE}\",\"desp\":\"${BODY}\"}" \
-            -o /dev/null -w "ServerChan status: %{http_code}\n"
-          echo "✅ Push sent to ServerChan (WeChat)"
-
-      - name: Update progress.json (track days)
+      - name: Update progress.json
         run: |
           node -e "
           const fs = require('fs');
@@ -70,10 +56,9 @@ jobs:
           git config user.email "github-actions@github.com"
           git config user.name "GitHub Actions"
           git add progress.json
-          git diff --cached --quiet || git commit -m "📅 Auto-update progress: Day $(node -e "const d=require('./output.json');console.log(d.currentDay)")"
-          git push || echo "ℹ️ Push failed (expected for schedule-triggered runs on forks)"
+          git diff --cached --quiet || (git commit -m "📅 Auto-update progress" && git push || true)
 
-      - name: Upload daily content as artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: "c1-day-$(date +%j)"

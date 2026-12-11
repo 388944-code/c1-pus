@@ -1,25 +1,32 @@
 #!/usr/bin/env node
 /**
  * Send Bark push + update progress
- * Reads output.json, sends to Bark, updates progress.json
+ * Reads output.json, sends to Bark with GitHub Pages link, updates progress.json
  */
 const fs = require('fs');
 const https = require('https');
 
 const BARK_KEY = process.env.BARK_KEY;
+const PAGES_URL = 'https://388944-code.github.io/c1-pus/';
 
 async function main() {
   // 1. Read output
   const j = JSON.parse(fs.readFileSync('output.json', 'utf8'));
   const title = 'C1 Day ' + j.currentDay + ' \u00b7 ' + j.unitEmoji + ' ' + j.unitTitle;
-  const body = j.plainText;
+  const body = j.plainText + '\n\n📱 Tap to open: ' + PAGES_URL;
   console.log('Title:', title);
   console.log('Body length:', body.length, 'chars');
+  console.log('Link:', PAGES_URL);
 
-  // 2. Send Bark
+  // 2. Send Bark — with url field so tap opens learning page
   if (BARK_KEY) {
     await new Promise((resolve, reject) => {
-      const data = JSON.stringify({ title, body, group: 'C1 Navigator' });
+      const data = JSON.stringify({
+        title, body,
+        group: 'C1 Navigator',
+        url: PAGES_URL,
+        sound: 'alarm'
+      });
       const req = https.request({
         hostname: 'api.day.app',
         path: '/' + BARK_KEY,
